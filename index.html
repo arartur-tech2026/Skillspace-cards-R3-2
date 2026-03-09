@@ -736,36 +736,72 @@
       if (els.startScreen.classList.contains('hidden') === false) return;
       
       requestAnimationFrame(() => {
+        const currentCard = getFilteredCards()[currentIndex];
+        if (!currentCard) return;
+
         const frontFace = document.querySelector('.card-front');
         const backFace = document.querySelector('.card-back');
+        if (!frontFace || !backFace) return;
 
-        const fitText = (container, textElement) => {
+        // создаем невидимый блок для точных замеров вне 3D и flexbox
+        let measurer = document.getElementById('text-measurer');
+        if (!measurer) {
+          measurer = document.createElement('div');
+          measurer.id = 'text-measurer';
+          measurer.style.position = 'absolute';
+          measurer.style.visibility = 'hidden';
+          measurer.style.pointerEvents = 'none';
+          measurer.style.left = '-9999px';
+          measurer.style.top = '-9999px';
+          measurer.style.wordWrap = 'break-word';
+          measurer.style.overflowWrap = 'break-word';
+          measurer.style.textAlign = 'center';
+          measurer.style.lineHeight = '1.5';
+          measurer.style.fontFamily = 'system-ui, -apple-system, sans-serif';
+          measurer.style.margin = '0';
+          document.body.appendChild(measurer);
+        }
+
+        const fitText = (container, textElement, text, isBack) => {
           if (!container || !textElement || container.clientHeight === 0) return;
-          
-          const oldTransform = container.style.transform;
-          const oldTransition = container.style.transition;
-          
-          container.style.transition = 'none';
-          container.style.transform = 'none';
-          
+
+          const style = window.getComputedStyle(container);
+          const paddingX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+          const paddingY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+
+          measurer.style.width = (container.clientWidth - paddingX) + 'px';
+          measurer.style.fontWeight = isBack ? '500' : '600';
+          measurer.textContent = text;
+
+          // доступная высота для текста = высота карточки - отступы
+          let maxAllowedHeight = container.clientHeight - paddingY - 10; 
+
+          // если это обратная сторона, вычитаем высоту подсказки с темой
+          if (isBack && els.cardTopicHint.style.display !== 'none') {
+            const hintStyle = window.getComputedStyle(els.cardTopicHint);
+            const hintHeight = els.cardTopicHint.offsetHeight + parseFloat(hintStyle.marginTop) + parseFloat(hintStyle.marginBottom);
+            maxAllowedHeight -= hintHeight;
+          }
+
           let fontSize = window.innerWidth >= 768 ? 24 : 18.4;
-          textElement.style.fontSize = fontSize + 'px';
-          
+          measurer.style.fontSize = fontSize + 'px';
+
           const minFontSize = 12; 
           let safety = 50; 
           
-          while (container.scrollHeight > container.clientHeight + 2 && fontSize > minFontSize && safety > 0) {
+          // уменьшаем шрифт в невидимом блоке, пока он не влезет
+          while (measurer.scrollHeight > maxAllowedHeight && fontSize > minFontSize && safety > 0) {
             fontSize -= 0.5;
-            textElement.style.fontSize = fontSize + 'px';
+            measurer.style.fontSize = fontSize + 'px';
             safety--;
           }
 
-          container.style.transform = oldTransform;
-          container.style.transition = oldTransition;
+          // применяем идеальный размер к реальному тексту
+          textElement.style.fontSize = fontSize + 'px';
         };
 
-        fitText(frontFace, els.cardQuestion);
-        fitText(backFace, els.cardAnswer);
+        fitText(frontFace, els.cardQuestion, currentCard.question, false);
+        fitText(backFace, els.cardAnswer, currentCard.answer, true);
       });
     }
 
